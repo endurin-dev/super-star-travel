@@ -564,7 +564,7 @@ export async function POST(req: NextRequest) {
     const customerHtml = buildCustomerEmail(data);
     const adminHtml    = buildAdminEmail(data);
 
-    const adminTo  = (process.env.ADMIN_EMAIL ?? "support@superstartravelcabs.com").trim();
+    const adminTo = "contact.superstartravels@gmail.com";
     const fromAddr = (process.env.EMAIL_FROM ?? process.env.RESEND_FROM ?? "onboarding@resend.dev").trim();
 
     if (!isValidEmail(adminTo) || !isValidEmail(fromAddr)) {
