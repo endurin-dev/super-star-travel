@@ -30,7 +30,7 @@ const EXPLORE = [
   { label: "About us",       href: "/about" },
   { label: "Reviews",        href: "/reviews" },
   { label: "FAQ",            href: "/faq" },
-  { label: "Contact",        href: "/contact" },
+  { label: "Contact",        href: "/contact-us" },
 ];
 
 const LEGAL = [

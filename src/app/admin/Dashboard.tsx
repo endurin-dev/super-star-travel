@@ -19,6 +19,8 @@ interface Rate     {
   fromLocName:string; toLocName:string; vehicleName:string;
   p1:number|null; p2:number|null; p3:number|null; p4:number|null;
   p5:number|null; p6:number|null; p7:number|null; p8:number|null;
+  p9:number|null; p10:number|null; p11:number|null; p12:number|null;
+  p13:number|null; p14:number|null; p15:number|null; p16:number|null;
   onDemand:boolean; active:boolean;
 }
 interface Booking  {
@@ -31,10 +33,11 @@ interface Booking  {
 // ─── Price calculator (matches reservation page) ──────────────
 const calcPrice = (rate: Rate, pax: number): number | null => {
   if (rate.onDemand) return null;
-  if (pax >= 9) return rate.p8 ? rate.p8 * 2 : null;
   const map: Record<number, number|null> = {
     1:rate.p1, 2:rate.p2, 3:rate.p3, 4:rate.p4,
     5:rate.p5, 6:rate.p6, 7:rate.p7, 8:rate.p8,
+    9:rate.p9, 10:rate.p10, 11:rate.p11, 12:rate.p12,
+    13:rate.p13, 14:rate.p14, 15:rate.p15, 16:rate.p16,
   };
   return map[pax] ?? null;
 };

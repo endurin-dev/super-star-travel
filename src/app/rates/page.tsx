@@ -3,15 +3,19 @@
 import { useState, useEffect, useMemo } from "react";
 
 /* Keep these identical to the hero component */
-const CURRENCY     = "$";                          // must match the currency stored in /api/rates
+const CURRENCY     = "$";
 const WHATSAPP_URL = "https://wa.me/94726803498";
 
-interface Rate {
+type PaxKey = `p${1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16}`;
+type PaxNumber = 1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16;
+type Pax = "all" | `${PaxNumber}`;
+const PAX_KEYS: PaxKey[] = Array.from({ length: 16 }, (_, i) => `p${i + 1}` as PaxKey);
+const PAX_OPTIONS: Pax[] = ["all", ...Array.from({ length: 16 }, (_, i) => `${i + 1}` as Pax)];
+
+interface Rate extends Record<PaxKey, number|null> {
   id: string;
   fromLocId: string; toLocId: string; vehicleId: string;
   fromLocName: string; toLocName: string; vehicleName: string;
-  p1: number|null; p2: number|null; p3: number|null; p4: number|null;
-  p5: number|null; p6: number|null; p7: number|null; p8: number|null;
   onDemand: boolean; active: boolean;
 }
 interface Vehicle {
@@ -19,24 +23,16 @@ interface Vehicle {
   maxPassengers: number; img: string; tag: string;
   active: boolean; sortOrder: number;
 }
-type PaxKey = "p1"|"p2"|"p3"|"p4"|"p5"|"p6"|"p7"|"p8";
-type Pax = "all"|"1"|"2"|"3"|"4"|"5"|"6"|"7"|"8"|"9";
-
-const PAX_KEYS: PaxKey[] = ["p1","p2","p3","p4","p5","p6","p7","p8"];
-const PAX_OPTIONS: Pax[] = ["all","1","2","3","4","5","6","7","8","9"];
-
 interface Row {
   fromLocId: string; toLocId: string;
   fromLocName: string; toLocName: string;
   vehicleId: string; vehicleName: string; vehicleImg: string; vehicleTag: string;
   prices: Record<PaxKey, number|null>;
-  p9plus: number|null; // 8-pax price × 2
   onDemand: boolean;
 }
 
 const priceFor = (r: Row, pax: Pax): number|null => {
   if (pax === "all") return null;
-  if (pax === "9") return r.p9plus;
   return r.prices[`p${pax}` as PaxKey];
 };
 
@@ -74,8 +70,7 @@ export default function RatesPage() {
         vehicleName: v?.name ?? r.vehicleName,
         vehicleImg: v?.img ?? "/images/car.png",
         vehicleTag: v?.tag ?? "",
-        prices: { p1:r.p1, p2:r.p2, p3:r.p3, p4:r.p4, p5:r.p5, p6:r.p6, p7:r.p7, p8:r.p8 },
-        p9plus: r.p8 ? r.p8 * 2 : null,
+        prices: Object.fromEntries(PAX_KEYS.map(key => [key, r[key]])) as Record<PaxKey,number|null>,
         onDemand: r.onDemand,
       };
     });
@@ -364,7 +359,7 @@ export default function RatesPage() {
               <div className="rt-seg" role="group" aria-labelledby="rt-pax-lbl">
                 {PAX_OPTIONS.map(p => (
                   <button key={p} type="button" aria-pressed={pax === p} onClick={() => setPax(p)}>
-                    {p === "all" ? "All" : p === "9" ? "9+" : p}
+                    {p === "all" ? "All" : p}
                   </button>
                 ))}
               </div>
@@ -392,9 +387,8 @@ export default function RatesPage() {
                 <div className="rt-summary">
                   <div className="rt-count" aria-live="polite">
                     <b>{filtered.length}</b> of {groups.length} routes
-                    {pax !== "all" && <> for {pax === "9" ? "9 or more" : pax} passenger{pax === "1" ? "" : "s"}</>}
+                    {pax !== "all" && <> for {pax} passenger{pax === "1" ? "" : "s"}</>}
                   </div>
-                  {pax === "9" && <div className="rt-note">Groups of 9 or more are priced at twice the 8-passenger rate.</div>}
                 </div>
 
                 <div className="rt-list">
@@ -425,17 +419,16 @@ export default function RatesPage() {
 
                         {isOpen && (
                           <div className="rt-tablewrap">
-                            <table className="rt-table" style={showAll ? undefined : { minWidth: 0 }}>
+                            <table className="rt-table" style={showAll ? { minWidth: 1200 } : { minWidth: 0 }}>
                               <thead>
                                 <tr>
                                   <th scope="col">Vehicle</th>
                                   {showAll ? (
                                     <>
                                       {PAX_KEYS.map((k, i) => <th key={k} scope="col">{i + 1} pax</th>)}
-                                      <th scope="col" className="nine">9+ pax</th>
                                     </>
                                   ) : (
-                                    <th scope="col">{pax === "9" ? "9+ passengers" : `${pax} passenger${pax === "1" ? "" : "s"}`}</th>
+                                    <th scope="col">{`${pax} passenger${pax === "1" ? "" : "s"}`}</th>
                                   )}
                                 </tr>
                               </thead>
@@ -453,7 +446,7 @@ export default function RatesPage() {
                                       </div>
                                     </td>
                                     {r.onDemand ? (
-                                      <td colSpan={showAll ? 9 : 1}><span className="rt-demand">On demand — contact us for a quote</span></td>
+                                      <td colSpan={showAll ? 17 : 1}><span className="rt-demand">On demand — contact us for a quote</span></td>
                                     ) : showAll ? (
                                       <>
                                         {PAX_KEYS.map(k => (
@@ -463,11 +456,6 @@ export default function RatesPage() {
                                               : <span className="rt-na">–</span>}
                                           </td>
                                         ))}
-                                        <td className="nine">
-                                          {r.p9plus !== null
-                                            ? <span className="rt-price">{CURRENCY}{r.p9plus}</span>
-                                            : <span className="rt-na">–</span>}
-                                        </td>
                                       </>
                                     ) : (
                                       <td>
@@ -488,7 +476,7 @@ export default function RatesPage() {
                 </div>
 
                 <p className="rt-foot">
-                  Prices are per vehicle, not per person. Groups of 9 or more are priced at twice the 8-passenger rate.
+                  Prices are per vehicle, not per person. Each passenger count has its own rate where available.
                   For routes marked on demand, message us and we will confirm a fixed price.
                 </p>
               </>

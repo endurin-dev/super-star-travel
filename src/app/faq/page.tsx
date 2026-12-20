@@ -138,7 +138,7 @@ const faqs = [
       },
       {
         q: "How are groups of 9 or more priced?",
-        a: "Groups of 9 or more are priced at twice the 8-passenger rate for that route and vehicle. For large groups, minibuses or two vehicles may be better value, so message us for the best option.",
+        a: "Each available passenger count has its own rate for the route and vehicle. If a rate is not listed for your group size, contact us for a quote.",
       },
       {
         q: "Do you offer discounts for agents or large bookings?",

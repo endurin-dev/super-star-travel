@@ -2,6 +2,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 
+const PRICE_COLUMNS = Array.from({ length: 16 }, (_, i) => `p${i + 1}`);
+
 const shape = (r: any) => ({
   id:          r.id,
   fromLocId:   r.from_loc_id,
@@ -10,9 +12,7 @@ const shape = (r: any) => ({
   fromLocName: r.from_loc_name,
   toLocName:   r.to_loc_name,
   vehicleName: r.vehicle_name,
-  p1:  r.p1,  p2: r.p2,  p3: r.p3,  p4: r.p4,
-  p5:  r.p5,  p6: r.p6,  p7: r.p7,  p8: r.p8,
-  // p9+ = p8 * 2 (calculated on client, not stored)
+  ...Object.fromEntries(PRICE_COLUMNS.map(column => [column, r[column]])),
   onDemand: r.on_demand,
   active:   r.active,
 });
@@ -42,16 +42,16 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const b = await req.json();
-  const vals = b.onDemand
-    ? [null,null,null,null,null,null,null,null]
-    : [b.p1||null,b.p2||null,b.p3||null,b.p4||null,b.p5||null,b.p6||null,b.p7||null,b.p8||null];
+  const prices = PRICE_COLUMNS.map(column => b.onDemand ? null : b[column] ?? null);
+  const pricePlaceholders = PRICE_COLUMNS.map((_, i) => `$${i + 5}`);
+  const priceUpdates = PRICE_COLUMNS.map((column, i) => `${column}=$${i + 5}`);
   const { rows } = await pool.query(
-    `INSERT INTO rates (id,from_loc_id,to_loc_id,vehicle_id,p1,p2,p3,p4,p5,p6,p7,p8,on_demand,active)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+    `INSERT INTO rates (id,from_loc_id,to_loc_id,vehicle_id,${PRICE_COLUMNS.join(",")},on_demand,active)
+     VALUES ($1,$2,$3,$4,${pricePlaceholders.join(",")},$${PRICE_COLUMNS.length + 5},$${PRICE_COLUMNS.length + 6})
      ON CONFLICT (from_loc_id,to_loc_id,vehicle_id) DO UPDATE
-       SET p1=$5,p2=$6,p3=$7,p4=$8,p5=$9,p6=$10,p7=$11,p8=$12,on_demand=$13,active=$14
+       SET ${priceUpdates.join(",")},on_demand=$${PRICE_COLUMNS.length + 5},active=$${PRICE_COLUMNS.length + 6}
      RETURNING id`,
-    [b.id,b.fromLocId,b.toLocId,b.vehicleId,...vals,b.onDemand??false,b.active??true]
+    [b.id,b.fromLocId,b.toLocId,b.vehicleId,...prices,b.onDemand??false,b.active??true]
   );
   const { rows: full } = await pool.query(JOIN + " WHERE r.id=$1", [rows[0].id]);
   return NextResponse.json(shape(full[0]));
@@ -59,16 +59,15 @@ export async function POST(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   const b = await req.json();
-  const vals = b.onDemand
-    ? [null,null,null,null,null,null,null,null]
-    : [b.p1||null,b.p2||null,b.p3||null,b.p4||null,b.p5||null,b.p6||null,b.p7||null,b.p8||null];
+  const prices = PRICE_COLUMNS.map(column => b.onDemand ? null : b[column] ?? null);
+  const priceUpdates = PRICE_COLUMNS.map((column, i) => `${column}=$${i + 5}`);
   await pool.query(
     `UPDATE rates SET
        from_loc_id=$2,to_loc_id=$3,vehicle_id=$4,
-       p1=$5,p2=$6,p3=$7,p4=$8,p5=$9,p6=$10,p7=$11,p8=$12,
-       on_demand=$13,active=$14
+       ${priceUpdates.join(",")},
+       on_demand=$${PRICE_COLUMNS.length + 5},active=$${PRICE_COLUMNS.length + 6}
      WHERE id=$1`,
-    [b.id,b.fromLocId,b.toLocId,b.vehicleId,...vals,b.onDemand??false,b.active??true]
+    [b.id,b.fromLocId,b.toLocId,b.vehicleId,...prices,b.onDemand??false,b.active??true]
   );
   const { rows } = await pool.query(JOIN + " WHERE r.id=$1", [b.id]);
   return NextResponse.json(shape(rows[0]));

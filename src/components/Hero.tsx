@@ -19,6 +19,8 @@ interface Rate {
   fromLocId: string; toLocId: string; vehicleId: string;
   p1: number|null; p2: number|null; p3: number|null; p4: number|null;
   p5: number|null; p6: number|null; p7: number|null; p8: number|null;
+  p9: number|null; p10: number|null; p11: number|null; p12: number|null;
+  p13: number|null; p14: number|null; p15: number|null; p16: number|null;
   onDemand: boolean; active: boolean;
 }
 interface Location {
@@ -67,12 +69,14 @@ export default function HeroSection() {
     if (!fromId || !toId) return null;
     const routeRates = allRates.filter(r => r.fromLocId === fromId && r.toLocId === toId && !r.onDemand);
     if (routeRates.length === 0) return null;
-    const pax = Math.min(totalPax, 9);
+    const pax = totalPax;
     const prices: number[] = [];
     routeRates.forEach(r => {
-      let p: number | null = null;
-      if (pax >= 9) p = r.p8 ? r.p8 * 2 : null;
-      else { const map: Record<number, number|null> = {1:r.p1,2:r.p2,3:r.p3,4:r.p4,5:r.p5,6:r.p6,7:r.p7,8:r.p8}; p = map[pax] ?? null; }
+      const map: Record<number, number|null> = {
+        1:r.p1,2:r.p2,3:r.p3,4:r.p4,5:r.p5,6:r.p6,7:r.p7,8:r.p8,
+        9:r.p9,10:r.p10,11:r.p11,12:r.p12,13:r.p13,14:r.p14,15:r.p15,16:r.p16,
+      };
+      const p = map[pax] ?? null;
       if (p !== null) prices.push(p);
     });
     if (prices.length === 0) return null;

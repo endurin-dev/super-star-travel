@@ -3,49 +3,28 @@
 
 import { useState, useRef } from "react";
 
-interface Rate {
+type PaxKey = `p${1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16}`;
+const PAX_KEYS: PaxKey[] = Array.from({ length: 16 }, (_, i) => `p${i + 1}` as PaxKey);
+const PAX_NUMBERS = Array.from({ length: 16 }, (_, i) => i + 1);
+const PAX_FIELDS = PAX_KEYS.map((key, i) => ({ key, label: `${i + 1} Pax` }));
+
+interface Rate extends Record<PaxKey, number|null> {
   id: string;
   fromLocId: string; toLocId: string; vehicleId: string;
   fromLocName: string; toLocName: string; vehicleName: string;
-  p1: number | null;
-  p2: number | null;
-  p3: number | null;
-  p4: number | null;
-  p5: number | null;
-  p6: number | null;
-  p7: number | null;
-  p8: number | null;
-  // 9+ = p8 * 2 automatically
   onDemand: boolean; active: boolean;
 }
 interface Location { id: string; name: string; categoryIcon: string; active: boolean; }
 interface Vehicle  { id: string; name: string; tag: string; active: boolean; }
+type RateForm = {
+  fromLocId: string; toLocId: string; vehicleId: string;
+  onDemand: boolean; active: boolean;
+} & Record<PaxKey,number|null>;
 
-// ── Price calculator ─────────────────────────────────────────
-// Used here AND in reservation page
-export const calcPrice = (
-  rate: Pick<Rate,"p1"|"p2"|"p3"|"p4"|"p5"|"p6"|"p7"|"p8"|"onDemand">,
-  pax: number
-): number | null => {
+const calcPrice = (rate: Rate, pax: number): number | null => {
   if (rate.onDemand) return null;
-  if (pax >= 9) return rate.p8 ? rate.p8 * 2 : null;  // auto-double p8
-  const map: Record<number, number|null> = {
-    1: rate.p1, 2: rate.p2, 3: rate.p3, 4: rate.p4,
-    5: rate.p5, 6: rate.p6, 7: rate.p7, 8: rate.p8,
-  };
-  return map[pax] ?? null;
+  return PAX_NUMBERS.includes(pax) ? rate[`p${pax}` as PaxKey] : null;
 };
-
-const PAX_FIELDS = [
-  { key:"p1", label:"1 Pax" },
-  { key:"p2", label:"2 Pax" },
-  { key:"p3", label:"3 Pax" },
-  { key:"p4", label:"4 Pax" },
-  { key:"p5", label:"5 Pax" },
-  { key:"p6", label:"6 Pax" },
-  { key:"p7", label:"7 Pax" },
-  { key:"p8", label:"8 Pax" },
-] as const;
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 const api = async (url: string, method = "GET", body?: unknown) => {
@@ -81,7 +60,10 @@ function Toggle({ on, onChange }: { on: boolean; onChange: () => void }) {
   );
 }
 
-const emptyPrices = () => ({ p1:"",p2:"",p3:"",p4:"",p5:"",p6:"",p7:"",p8:"" });
+const emptyPrices = (): Record<PaxKey,string> =>
+  Object.fromEntries(PAX_KEYS.map(key => [key, ""])) as Record<PaxKey,string>;
+const emptyRatePrices = (): Record<PaxKey,number|null> =>
+  Object.fromEntries(PAX_KEYS.map(key => [key, null])) as Record<PaxKey,number|null>;
 
 export default function RatesTab({
   rates, setRates, locations, vehicles, showToast,
@@ -101,15 +83,12 @@ export default function RatesTab({
   const [paxView,    setPaxView]    = useState<"all"|string>("all"); // which pax col to show in table
 
   // ── Single add/edit form ──────────────────────────────────────
-  const emptyForm = {
+  const emptyForm: RateForm = {
     fromLocId:"", toLocId:"", vehicleId:"",
-    p1:null as number|null, p2:null as number|null,
-    p3:null as number|null, p4:null as number|null,
-    p5:null as number|null, p6:null as number|null,
-    p7:null as number|null, p8:null as number|null,
+    ...emptyRatePrices(),
     onDemand:false, active:true,
   };
-  const [form, setForm] = useState<typeof emptyForm>(emptyForm);
+  const [form, setForm] = useState<RateForm>(emptyForm);
   const ff = (k: string, v: any) => setForm(p => ({ ...p, [k]: v }));
 
   // ── Bulk add form — one row per vehicle, prices per pax ───────
@@ -119,12 +98,7 @@ export default function RatesTab({
 
   const openAdd = () => { setForm(emptyForm); setEdit(null); setModal("add"); };
   const openEdit = (r: Rate) => {
-    setForm({
-      fromLocId:r.fromLocId, toLocId:r.toLocId, vehicleId:r.vehicleId,
-      p1:r.p1, p2:r.p2, p3:r.p3, p4:r.p4,
-      p5:r.p5, p6:r.p6, p7:r.p7, p8:r.p8,
-      onDemand:r.onDemand, active:r.active,
-    });
+    setForm({ ...r });
     setEdit(r); setModal("edit");
   };
   const openBulk = () => {
@@ -137,22 +111,19 @@ export default function RatesTab({
 
   // ── Helpers to parse/build price payload ──────────────────────
   const toNum = (s: string) => { const n = parseInt(s); return isNaN(n) ? null : n; };
-  const formPrices = (prices: Record<string,string>) => ({
-    p1: toNum(prices.p1), p2: toNum(prices.p2),
-    p3: toNum(prices.p3), p4: toNum(prices.p4),
-    p5: toNum(prices.p5), p6: toNum(prices.p6),
-    p7: toNum(prices.p7), p8: toNum(prices.p8),
-  });
+  const formPrices = (prices: Record<PaxKey,string>): Record<PaxKey,number|null> =>
+    Object.fromEntries(PAX_KEYS.map(key => [key, toNum(prices[key])])) as Record<PaxKey,number|null>;
 
   // ── Save single rate ──────────────────────────────────────────
   const save = async () => {
     if (!form.fromLocId||!form.toLocId) return showToast("From and To required","error");
     if (form.fromLocId===form.toLocId)  return showToast("Cannot be the same location","error");
     if (!form.vehicleId)                return showToast("Vehicle required","error");
-    if (!form.onDemand && !form.p1)     return showToast("Enter at least 1-pax price or mark On Demand","error");
+    if (!form.onDemand && !PAX_KEYS.some(key => form[key] !== null))
+      return showToast("Enter at least one passenger price or mark On Demand","error");
     try {
       const payload = form.onDemand
-        ? { ...form, p1:null,p2:null,p3:null,p4:null,p5:null,p6:null,p7:null,p8:null }
+        ? { ...form, ...emptyRatePrices() }
         : form;
       if (modal==="add") {
         const saved = await api("/api/rates","POST",{ ...payload, id:uid() });
@@ -189,7 +160,7 @@ export default function RatesTab({
           fromLocId: bulkRoute.fromLocId,
           toLocId:   bulkRoute.toLocId,
           vehicleId: v.id,
-          ...(bulkRoute.onDemand ? { p1:null,p2:null,p3:null,p4:null,p5:null,p6:null,p7:null,p8:null } : prices),
+          ...(bulkRoute.onDemand ? emptyRatePrices() : prices),
           onDemand: bulkRoute.onDemand,
           active:   bulkRoute.active,
         });
@@ -240,10 +211,10 @@ export default function RatesTab({
           const saved = await api("/api/rates","POST",{
             id: uid(),
             fromLocId: fromLoc.id, toLocId: toLoc.id, vehicleId: veh.id,
-            p1:p(row["1 PAX"]??row["P1"]), p2:p(row["2 PAX"]??row["P2"]),
-            p3:p(row["3 PAX"]??row["P3"]), p4:p(row["4 PAX"]??row["P4"]),
-            p5:p(row["5 PAX"]??row["P5"]), p6:p(row["6 PAX"]??row["P6"]),
-            p7:p(row["7 PAX"]??row["P7"]), p8:p(row["8 PAX"]??row["P8"]),
+            ...Object.fromEntries(PAX_NUMBERS.map(n => [
+              `p${n}`,
+              p(row[`${n} PAX`] ?? row[`P${n}`]),
+            ])),
             onDemand: false, active: true,
           });
           setRates(rs=>{ const ex=rs.find(r=>r.fromLocId===fromLoc.id&&r.toLocId===toLoc.id&&r.vehicleId===veh.id); return ex?rs.map(r=>r.fromLocId===fromLoc.id&&r.toLocId===toLoc.id&&r.vehicleId===veh.id?saved:r):[...rs,saved]; });
@@ -279,18 +250,16 @@ export default function RatesTab({
     if (r.onDemand) return <span style={{fontSize:10,color:"#9ca3af",fontStyle:"italic"}}>On demand</span>;
     const price = calcPrice(r, pax);
     if (price===null) return <span style={{color:"#d1d5db"}}>—</span>;
-    const isDouble = pax >= 9;
     return (
       <span>
         <span style={{fontWeight:700,fontSize:13}}>€{price}</span>
-        {isDouble && <span style={{fontSize:9,color:"#f97316",marginLeft:3}}>×2</span>}
       </span>
     );
   };
 
   // Which pax column to show
   const paxCols = paxView === "all"
-    ? [1,2,3,4,5,6,7,8,9]
+    ? PAX_NUMBERS
     : [parseInt(paxView)];
 
   // ── Price input grid (reused in both modals) ──────────────────
@@ -316,14 +285,6 @@ export default function RatesTab({
           </div>
         </div>
       ))}
-      {/* 9+ preview */}
-      <div style={{gridColumn:"span 4", background:"#f0fdf4", border:"1px solid #bbf7d0", borderRadius:8, padding:"8px 12px", display:"flex", alignItems:"center", gap:8}}>
-        <span style={{fontSize:11,color:"#16a34a",fontWeight:700}}>9+ Pax:</span>
-        <span style={{fontSize:13,fontWeight:800,color:"#111827"}}>
-          {prices.p8 ? `€${parseInt(prices.p8)*2}` : "Auto (8 pax × 2)"}
-        </span>
-        <span style={{fontSize:10,color:"#6b7280",marginLeft:4}}>calculated automatically</span>
-      </div>
     </div>
   );
 
@@ -346,7 +307,7 @@ export default function RatesTab({
         <select value={paxView} onChange={e=>setPaxView(e.target.value)}
           style={{...IS,width:150,padding:"8px 11px",cursor:"pointer"}}>
           <option value="all">All pax columns</option>
-          {[1,2,3,4,5,6,7,8,9].map(n=><option key={n} value={n}>{n}{n===9?"+ Pax":" Pax"}</option>)}
+          {PAX_NUMBERS.map(n=><option key={n} value={n}>{n} Pax</option>)}
         </select>
 
         <div style={{marginLeft:"auto",display:"flex",gap:8}}>
@@ -380,13 +341,13 @@ export default function RatesTab({
         ))}
         <div style={{background:"#f0fdf4",border:"1px solid #bbf7d0",borderRadius:10,padding:"10px 16px",flex:1}}>
           <div style={{fontSize:12,fontWeight:700,color:"#16a34a",marginBottom:2}}>💡 Pricing Rule</div>
-          <div style={{fontSize:11,color:"#166534"}}>1–8 pax: individual prices · 9+ pax: 8-pax price × 2 (auto)</div>
+          <div style={{fontSize:11,color:"#166534"}}>Enter a database price for each passenger count (1–16).</div>
         </div>
       </div>
 
       {/* ── Import hint ── */}
       <div style={{background:"#fff7ed",border:"1px solid #fdba74",borderRadius:9,padding:"10px 14px",fontSize:12,color:"#9a3412",marginBottom:14}}>
-        📋 Excel columns: <strong>DEPART, ARRIVAL, VEHICLE, 1 PAX, 2 PAX, 3 PAX, 4 PAX, 5 PAX, 6 PAX, 7 PAX, 8 PAX</strong>
+        📋 Excel columns: <strong>DEPART, ARRIVAL, VEHICLE, 1 PAX through 16 PAX</strong>
       </div>
 
       {/* ── Table ── */}
@@ -399,8 +360,8 @@ export default function RatesTab({
                   <th key={h} style={{padding:"9px 12px",textAlign:"left",fontSize:11,fontWeight:700,letterSpacing:".07em",textTransform:"uppercase" as const,color:"#9ca3af",borderBottom:"1px solid #f0f0f0",whiteSpace:"nowrap"}}>{h}</th>
                 ))}
                 {paxCols.map(n=>(
-                  <th key={n} style={{padding:"9px 10px",textAlign:"center",fontSize:11,fontWeight:700,letterSpacing:".07em",textTransform:"uppercase" as const,color: n===9?"#f97316":"#9ca3af",borderBottom:"1px solid #f0f0f0",whiteSpace:"nowrap",background:n===9?"#fff7ed":"#f8f9fb"}}>
-                    {n===9?"9+ ×2":`${n} Pax`}
+                  <th key={n} style={{padding:"9px 10px",textAlign:"center",fontSize:11,fontWeight:700,letterSpacing:".07em",textTransform:"uppercase" as const,color:"#9ca3af",borderBottom:"1px solid #f0f0f0",whiteSpace:"nowrap",background:"#f8f9fb"}}>
+                    {`${n} Pax`}
                   </th>
                 ))}
                 {["Active","Actions"].map(h=>(
@@ -420,7 +381,7 @@ export default function RatesTab({
                   <td style={{padding:"10px 12px",fontSize:13}}>{r.toLocName}</td>
                   <td style={{padding:"10px 12px"}}>{vBadge(r.vehicleId,r.vehicleName)}</td>
                   {paxCols.map(n=>(
-                    <td key={n} style={{padding:"10px 10px",textAlign:"center",background:n===9?"rgba(251,191,36,0.04)":"transparent"}}>
+                    <td key={n} style={{padding:"10px 10px",textAlign:"center"}}>
                       {fmtPrice(r,n)}
                     </td>
                   ))}
@@ -448,7 +409,7 @@ export default function RatesTab({
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"18px 24px",borderBottom:"1px solid #f0f0f0",position:"sticky",top:0,background:"#fff",zIndex:1}}>
               <div>
                 <h3 style={{fontSize:16,fontWeight:700,color:"#111827",margin:0}}>Add Route — All Vehicles</h3>
-                <div style={{fontSize:11,color:"#9ca3af",marginTop:2}}>{vehicles.filter(v=>v.active).length} vehicles · 8 prices each · 9+ auto-doubles</div>
+                <div style={{fontSize:11,color:"#9ca3af",marginTop:2}}>{vehicles.filter(v=>v.active).length} vehicles · 16 price fields per route</div>
               </div>
               <button onClick={()=>setModal(null)} style={{background:"none",border:"none",fontSize:22,cursor:"pointer",color:"#9ca3af"}}>×</button>
             </div>
@@ -576,12 +537,7 @@ export default function RatesTab({
                     Price per passenger count (€)
                   </div>
                   <PriceGrid
-                    prices={{
-                      p1: form.p1?.toString()??"", p2: form.p2?.toString()??"",
-                      p3: form.p3?.toString()??"", p4: form.p4?.toString()??"",
-                      p5: form.p5?.toString()??"", p6: form.p6?.toString()??"",
-                      p7: form.p7?.toString()??"", p8: form.p8?.toString()??"",
-                    }}
+                    prices={Object.fromEntries(PAX_KEYS.map(key => [key, form[key]?.toString()??""])) as Record<PaxKey,string>}
                     onChange={(k, val) => ff(k, val===""?null:parseInt(val))}
                   />
                 </>

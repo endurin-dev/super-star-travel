@@ -29,6 +29,8 @@ interface Rate {
   fromLocId: string; toLocId: string; vehicleId: string;
   p1: number|null; p2: number|null; p3: number|null; p4: number|null;
   p5: number|null; p6: number|null; p7: number|null; p8: number|null;
+  p9: number|null; p10: number|null; p11: number|null; p12: number|null;
+  p13: number|null; p14: number|null; p15: number|null; p16: number|null;
   onDemand: boolean; active: boolean;
 }
 interface Personal {
@@ -49,10 +51,11 @@ const isNightTime = (time: string): boolean => {
 
 const calcPrice = (rate: Rate, pax: number): number | null => {
   if (rate.onDemand) return null;
-  if (pax >= 9) return rate.p8 ? rate.p8 * 2 : null;
   const map: Record<number, number|null> = {
     1:rate.p1,2:rate.p2,3:rate.p3,4:rate.p4,
     5:rate.p5,6:rate.p6,7:rate.p7,8:rate.p8,
+    9:rate.p9,10:rate.p10,11:rate.p11,12:rate.p12,
+    13:rate.p13,14:rate.p14,15:rate.p15,16:rate.p16,
   };
   return map[pax] ?? null;
 };
@@ -234,15 +237,15 @@ export default function ReservationPage() {
     if (!trip.fromId||!trip.toId) {
       const base=v.price;
       const routeBase = isRoundTrip?base*2:base as number;
-      return {...v,routePrice:routeBase+nightSurcharge+returnNightSurcharge,baseRoutePrice:routeBase,onDemand:false,noRate:false,paxExceeded,lugExceeded,isDoubled:false};
+      return {...v,routePrice:routeBase+nightSurcharge+returnNightSurcharge,baseRoutePrice:routeBase,onDemand:false,noRate:false,paxExceeded,lugExceeded};
     }
     const rate=getRateRecord(v.id);
-    if (!rate) return {...v,routePrice:null,baseRoutePrice:null,onDemand:false,noRate:true,paxExceeded,lugExceeded,isDoubled:false};
-    if (rate.onDemand) return {...v,routePrice:null,baseRoutePrice:null,onDemand:true,noRate:false,paxExceeded,lugExceeded,isDoubled:false};
+    if (!rate) return {...v,routePrice:null,baseRoutePrice:null,onDemand:false,noRate:true,paxExceeded,lugExceeded};
+    if (rate.onDemand) return {...v,routePrice:null,baseRoutePrice:null,onDemand:true,noRate:false,paxExceeded,lugExceeded};
     const base=calcPrice(rate,totalPax);
     const routeBase=base!==null&&isRoundTrip?base*2:base;
     const final=routeBase!==null?routeBase+nightSurcharge+returnNightSurcharge:null;
-    return {...v,routePrice:final,baseRoutePrice:routeBase,onDemand:false,noRate:false,paxExceeded,lugExceeded,isDoubled:totalPax>=9};
+    return {...v,routePrice:final,baseRoutePrice:routeBase,onDemand:false,noRate:false,paxExceeded,lugExceeded};
   }).filter(v=>!v.noRate);
 
   const noVehiclesForRoute = !!(trip.fromId && trip.toId && dataReady && vehiclesWithPrice.length === 0);
@@ -526,7 +529,7 @@ export default function ReservationPage() {
   // Fare breakdown, reused in the review step and the done screen
   const fare = vehicle && !isQuoteRequest ? (
     <div className="fare">
-      <div className="row"><span>Base fare{isRoundTrip?" (round trip ×2)":""}{vehicle.isDoubled?" (9+ pax ×2)":""}</span><b>{vehicle.onDemand?"On demand":vehicle.baseRoutePrice!==null?money(vehicle.baseRoutePrice):"—"}</b></div>
+      <div className="row"><span>Base fare{isRoundTrip?" (round trip ×2)":""}</span><b>{vehicle.onDemand?"On demand":vehicle.baseRoutePrice!==null?money(vehicle.baseRoutePrice):"—"}</b></div>
       {nightSurcharge>0&&<div className="row night"><span>🌙 Night surcharge, outbound</span><b>+{money(NIGHT_SURCHARGE)}</b></div>}
       {returnNightSurcharge>0&&<div className="row night"><span>🌙 Night surcharge, return</span><b>+{money(NIGHT_SURCHARGE)}</b></div>}
       {appliedPromo&&confirmedPrice>0&&<div className="row promo"><span>Promo {appliedPromo.code}</span><b>−{money(promoDiscountAmount)}</b></div>}
@@ -634,7 +637,7 @@ export default function ReservationPage() {
                   {counter("bags",0,16,"Bags")}
                 </div>
 
-                {totalPax>=9&&<div className="note warn"><span>⚡</span><div><b>Large group: {totalPax} passengers</b><br/>9+ pax price is the 8-pax price ×2{isRoundTrip?", then ×2 for round trip":""}.</div></div>}
+                {totalPax>=9&&<div className="note warn"><span>⚡</span><div><b>Large group: {totalPax} passengers</b></div></div>}
                 {totalPax<9&&!isQuoteRequest&&recommendedVehicle&&<div className="note ok"><span>✓</span><div>For {totalPax} passenger{totalPax!==1?"s":""} we suggest the <b>{recommendedVehicle.name}</b> (up to {recommendedVehicle.maxPassengers} pax).</div></div>}
               </div>
             )}
@@ -672,11 +675,10 @@ export default function ReservationPage() {
                   {features.map(f=><span key={f}>✓ {f}</span>)}
                 </div>
 
-                {(isRoundTrip||totalPax>=9||nightSurcharge>0||returnNightSurcharge>0)&&(
+                {(isRoundTrip||nightSurcharge>0||returnNightSurcharge>0)&&(
                   <div className="note warn"><span>ℹ️</span><div>
                     Prices include:
                     {isRoundTrip&&" round trip (×2)"}
-                    {totalPax>=9&&" · 9+ pax rate (×2)"}
                     {(nightSurcharge+returnNightSurcharge)>0&&` · night fee +${money(nightSurcharge+returnNightSurcharge)}`}
                   </div></div>
                 )}
@@ -712,7 +714,6 @@ export default function ReservationPage() {
                         <div className="caps">
                           <span className={v.paxExceeded?"x":""}>👤 {totalPax}/{v.maxPassengers} pax</span>
                           <span className={v.lugExceeded?"x":""}>🧳 {trip.bags}/{v.maxLuggage} bags</span>
-                          {v.isDoubled&&<span className="w">×2 rate</span>}
                         </div>
                         {v.special&&<div className="special">{v.special}</div>}
                         {isLocked?(
