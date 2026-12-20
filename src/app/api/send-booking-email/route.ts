@@ -565,11 +565,12 @@ export async function POST(req: NextRequest) {
     const adminHtml    = buildAdminEmail(data);
 
     const adminTo = "contact.superstartravels@gmail.com";
-    const fromAddr = (process.env.EMAIL_FROM ?? process.env.RESEND_FROM ?? "onboarding@resend.dev").trim();
+    const smtpUser = (process.env.EMAIL_USER ?? "").trim();
+    const fromAddr = (process.env.EMAIL_FROM ?? smtpUser).trim();
 
     if (!isValidEmail(adminTo) || !isValidEmail(fromAddr)) {
       return NextResponse.json(
-        { ok: false, error: "Missing or invalid sender/recipient email configuration. Set ADMIN_EMAIL and EMAIL_FROM to valid addresses or verify the Resend sender domain." },
+        { ok: false, error: "Missing or invalid SMTP sender/recipient email configuration." },
         { status: 500 }
       );
     }
@@ -577,50 +578,10 @@ export async function POST(req: NextRequest) {
     const customerSubject = `✅ Booking Confirmed — ${data.fromName} → ${data.toName} · Ref: ${data.bookingRef}`;
     const adminSubject    = `🚖 New Booking: ${data.name} — ${data.fromName} → ${data.toName} · ${data.date} ${data.time} · ${data.bookingRef}`;
 
-    if (!process.env.RESEND_API_KEY) {
-      console.error("[send-booking-email] RESEND_API_KEY is missing. Add it in your environment and verify the sender domain before sending emails.");
-      return NextResponse.json(
-        { ok: false, error: "RESEND_API_KEY is missing. Add it to the environment and verify the sender email/domain in Resend." },
-        { status: 500 }
-      );
-    }
-
-    // ── OPTION A: Resend ──────────────────────────────────────────────────────
-    if (process.env.RESEND_API_KEY) {
-      const { Resend } = await import("resend");
-      const resend = new Resend(process.env.RESEND_API_KEY);
-
-      const [customerResult, adminResult] = await Promise.all([
-        resend.emails.send({
-          from: `Super Star Travel <${fromAddr}>`,
-          to: data.email,
-          subject: customerSubject,
-          html: customerHtml,
-        }),
-        resend.emails.send({
-          from: `Super Star Travel <${fromAddr}>`,
-          to: adminTo,
-          subject: adminSubject,
-          html: adminHtml,
-        }),
-      ]);
-
-      if (customerResult.error || adminResult.error) {
-        console.error("[send-booking-email] Resend errors:", customerResult.error, adminResult.error);
-        return NextResponse.json(
-          { ok: false, error: customerResult.error ?? adminResult.error },
-          { status: 500 }
-        );
-      }
-
-      return NextResponse.json({ ok: true, customer: customerResult, admin: adminResult });
-    }
-
-    // ── OPTION B: Nodemailer SMTP ─────────────────────────────────────────────
     if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-      console.error("[send-booking-email] No email provider configured. Set RESEND_API_KEY or EMAIL_USER + EMAIL_PASS.");
+      console.error("[send-booking-email] SMTP credentials are not configured.");
       return NextResponse.json(
-        { ok: false, error: "Email provider not configured on server." },
+        { ok: false, error: "SMTP credentials are not configured. Set EMAIL_USER and EMAIL_PASS." },
         { status: 500 }
       );
     }
@@ -638,7 +599,7 @@ export async function POST(req: NextRequest) {
 
     await transporter.verify();
 
-    await Promise.all([
+    const [customerResult, adminResult] = await Promise.all([
       transporter.sendMail({
         from: `"Super Star Travel" <${fromAddr}>`,
         to: data.email,
@@ -653,7 +614,7 @@ export async function POST(req: NextRequest) {
       }),
     ]);
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, customer: customerResult, admin: adminResult });
   } catch (err: unknown) {
     // FIX 4: Replaced `any` with `unknown` + proper type narrowing
     const message = err instanceof Error ? err.message : "Unknown error";
