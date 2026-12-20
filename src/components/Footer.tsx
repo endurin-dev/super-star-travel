@@ -10,7 +10,7 @@ const BRAND_LOGO = "/images/logo.webp";
 const DESC     =
   "Private transfers and chauffeur-driven tours across Sri Lanka. Airport pickups from Colombo (CMB), day trips to Kandy, Sigiriya, Ella and Galle. Fixed fares, licensed drivers, 24/7.";
 const ADDRESS  = "Colombo, Sri Lanka";
-const EMAIL    = "support@superstartravelcabs.com";
+const EMAIL    = "contact.superstartravels@gmail.com";
 const PHONES   = [{ display: "+94 72 680 3498", tel: "+94726803498" }];
 const WHATSAPP = "https://wa.me/94726803498";
 

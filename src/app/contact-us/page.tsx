@@ -8,7 +8,7 @@ import { useState } from "react";
 const BRAND       = "Super Star Travel";
 const SITE_URL    = "https://www.superstartravelcabs.com";
 const SITE_LABEL  = "www.superstartravelcabs.com";
-const EMAIL       = "support@superstartravelcabs.com";
+const EMAIL       = "contact.superstartravels@gmail.com";
 const PHONE_1     = { display: "+94 72 680 3498", tel: "+94726803498", wa: "https://wa.me/94726803498" };
 const ADDRESS     = "Colombo, Sri Lanka";
 const MAP_SRC     = "https://www.google.com/maps?q=Colombo,+Sri+Lanka&output=embed";

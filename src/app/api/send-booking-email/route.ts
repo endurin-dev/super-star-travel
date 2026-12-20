@@ -297,7 +297,7 @@ function buildCustomerEmail(data: BookingEmailData): string {
           <td>
             <div style="font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;color:#f97316;margin-bottom:10px;">Need to Modify Your Booking?</div>
             <div style="font-size:13px;color:rgba(245,240,232,0.5);line-height:1.9;">
-              📧 <a href="mailto:support@superstartravelcabs.com" style="color:#f97316;text-decoration:none;">support@superstartravelcabs.com</a><br/>
+              📧 <a href="mailto:contact.superstartravels@gmail.com" style="color:#f97316;text-decoration:none;">contact.superstartravels@gmail.com</a><br/>
               📞 <a href="tel:+94726803498" style="color:#f97316;text-decoration:none;">+94 72 680 3498</a>
             </div>
           </td>
@@ -527,7 +527,7 @@ function buildAdminEmail(data: BookingEmailData): string {
 
   <!-- ═══ FOOTER ═══ -->
   <tr><td style="padding:20px 0 0;text-align:center;">
-    <p style="margin:0;font-size:11px;color:#9ca3af;">Super Star Travel Admin System &nbsp;·&nbsp; support@superstartravelcabs.com &nbsp;·&nbsp; Ref: <strong>${bookingRef}</strong></p>
+    <p style="margin:0;font-size:11px;color:#9ca3af;">Super Star Travel Admin System &nbsp;·&nbsp; contact.superstartravels@gmail.com &nbsp;·&nbsp; Ref: <strong>${bookingRef}</strong></p>
   </td></tr>
 
 </table>

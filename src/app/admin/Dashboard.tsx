@@ -1418,7 +1418,7 @@ function FeaturesTab({ features, setFeatures, showToast }: { features:Feature[];
 // ════════════════════════════════════════════════════════════════
 function SettingsTab({ showToast }: { showToast:any }) {
   const [pw, setPw] = useState({ cur:"", nw:"", cf:"" });
-  const [co, setCo] = useState({ name:"Super Star Travel", phone:"+94 72 680 3498", email:"support@superstartravelcabs.com", address:"Colombo, Sri Lanka" });
+  const [co, setCo] = useState({ name:"Super Star Travel", phone:"+94 72 680 3498", email:"contact.superstartravels@gmail.com", address:"Colombo, Sri Lanka" });
 
   // ── Backup state ──────────────────────────────────────────────
   type BackupStatus = "idle"|"loading"|"success"|"error";

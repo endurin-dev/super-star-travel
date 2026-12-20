@@ -1,26 +1,22 @@
-import { Resend } from 'resend';
-
 const isEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
 
 export async function POST(request) {
   try {
-    const apiKey = process.env.RESEND_API_KEY;
-    const adminEmail = (process.env.ADMIN_EMAIL || 'support@superstartravelcabs.com').trim();
-    const fromAddress = (process.env.EMAIL_FROM || process.env.RESEND_FROM || 'onboarding@resend.dev').trim();
+    const smtpUser = (process.env.EMAIL_USER || '').trim();
+    const smtpPass = (process.env.EMAIL_PASS || '').trim();
+    const adminEmail = 'contact.superstartravels@gmail.com';
+    const fromAddress = (process.env.EMAIL_FROM || smtpUser).trim();
 
-    if (!apiKey) {
+    if (!smtpUser || !smtpPass) {
       return Response.json(
-        { error: 'Email service is not configured. Please set RESEND_API_KEY in your environment.' },
+        { error: 'SMTP is not configured. Please set EMAIL_USER and EMAIL_PASS.' },
         { status: 500 }
       );
     }
 
-    const resend = new Resend(apiKey);
-
     const body = await request.json();
     const { firstName, lastName, email, phone, subject, message } = body;
 
-    // Basic validation
     if (!firstName || !email || !message) {
       return Response.json(
         { error: 'First name, email and message are required.' },
@@ -28,7 +24,7 @@ export async function POST(request) {
       );
     }
 
-    if (!isEmail(email) || !isEmail(adminEmail)) {
+    if (!isEmail(email) || !isEmail(adminEmail) || !isEmail(fromAddress)) {
       return Response.json(
         { error: 'Invalid email address configured for sending.' },
         { status: 500 }
@@ -43,8 +39,16 @@ export async function POST(request) {
       other: 'General Enquiry',
     };
     const subjectLabel = subjectLabels[subject] || subject || 'Contact Form';
+    const nodemailer = await import('nodemailer');
+    const transporter = nodemailer.default.createTransport({
+      host: process.env.EMAIL_HOST || 'smtp.gmail.com',
+      port: parseInt(process.env.EMAIL_PORT || '587'),
+      secure: process.env.EMAIL_SECURE === 'true',
+      auth: { user: smtpUser, pass: smtpPass },
+    });
 
-    await resend.emails.send({
+    await transporter.verify();
+    await transporter.sendMail({
       from: `Super Star Travel <${fromAddress}>`,
       to: adminEmail,
       replyTo: email,
@@ -57,27 +61,11 @@ export async function POST(request) {
           </div>
           <div style="padding: 32px; background: #ffffff;">
             <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-              <tr>
-                <td style="padding: 10px 0; color: #888; width: 140px; vertical-align: top;">Name</td>
-                <td style="padding: 10px 0; color: #111; font-weight: 600;">${firstName} ${lastName}</td>
-              </tr>
-              <tr style="border-top: 1px solid #f0f0f0;">
-                <td style="padding: 10px 0; color: #888; vertical-align: top;">Email</td>
-                <td style="padding: 10px 0;"><a href="mailto:${email}" style="color: #0a1f44;">${email}</a></td>
-              </tr>
-              ${phone ? `
-              <tr style="border-top: 1px solid #f0f0f0;">
-                <td style="padding: 10px 0; color: #888; vertical-align: top;">Phone / WhatsApp</td>
-                <td style="padding: 10px 0; color: #111;">${phone}</td>
-              </tr>` : ''}
-              <tr style="border-top: 1px solid #f0f0f0;">
-                <td style="padding: 10px 0; color: #888; vertical-align: top;">Subject</td>
-                <td style="padding: 10px 0; color: #111;">${subjectLabel}</td>
-              </tr>
-              <tr style="border-top: 1px solid #f0f0f0;">
-                <td style="padding: 10px 0; color: #888; vertical-align: top;">Message</td>
-                <td style="padding: 10px 0; color: #111; line-height: 1.6; white-space: pre-wrap;">${message}</td>
-              </tr>
+              <tr><td style="padding: 10px 0; color: #888; width: 140px; vertical-align: top;">Name</td><td style="padding: 10px 0; color: #111; font-weight: 600;">${firstName} ${lastName}</td></tr>
+              <tr style="border-top: 1px solid #f0f0f0;"><td style="padding: 10px 0; color: #888; vertical-align: top;">Email</td><td style="padding: 10px 0;"><a href="mailto:${email}" style="color: #0a1f44;">${email}</a></td></tr>
+              ${phone ? `<tr style="border-top: 1px solid #f0f0f0;"><td style="padding: 10px 0; color: #888; vertical-align: top;">Phone / WhatsApp</td><td style="padding: 10px 0; color: #111;">${phone}</td></tr>` : ''}
+              <tr style="border-top: 1px solid #f0f0f0;"><td style="padding: 10px 0; color: #888; vertical-align: top;">Subject</td><td style="padding: 10px 0; color: #111;">${subjectLabel}</td></tr>
+              <tr style="border-top: 1px solid #f0f0f0;"><td style="padding: 10px 0; color: #888; vertical-align: top;">Message</td><td style="padding: 10px 0; color: #111; line-height: 1.6; white-space: pre-wrap;">${message}</td></tr>
             </table>
           </div>
           <div style="padding: 20px 32px; background: #f5f0e8; text-align: center;">
